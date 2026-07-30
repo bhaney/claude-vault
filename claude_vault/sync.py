@@ -5,6 +5,7 @@ from typing import Any, Callable, Dict, List, Optional, Union
 import frontmatter
 
 from .code_parser import ClaudeCodeHistoryParser
+from .codex_parser import CodexParser
 from .markdown import MarkdownGenerator
 from .models import Conversation
 from .opencode_parser import OpenCodeParser
@@ -24,7 +25,7 @@ class SyncEngine:
         self.vault_path = vault_path
         self.state = StateManager(vault_path)
         self.parser: Union[
-            ClaudeExportParser, ClaudeCodeHistoryParser, OpenCodeParser
+            ClaudeExportParser, ClaudeCodeHistoryParser, CodexParser, OpenCodeParser
         ] = ClaudeExportParser()
         self.markdown_gen = MarkdownGenerator()
         self.conversations_dir = vault_path / "conversations"
@@ -283,7 +284,16 @@ class SyncEngine:
         Returns:
             Path object for the markdown file
         """
-        date_str = conversation.created_at.strftime("%Y-%m-%d")
+        # Codex reuses prompts heavily (plugin health-checks, repeated briefs),
+        # so date+title alone collides constantly and one note silently
+        # overwrites another. Seconds are what actually separate them: two real
+        # ping sessions start 3s apart and share an 8-char uuid7 prefix, so an
+        # id suffix would not have. Other sources keep the original format, so
+        # no existing note is renamed.
+        if getattr(conversation, "source", None) == "codex":
+            date_str = conversation.created_at.strftime("%Y-%m-%dT%H%M%S")
+        else:
+            date_str = conversation.created_at.strftime("%Y-%m-%d")
 
         # Create safe filename from title
         safe_title = re.sub(r"[^\w\s-]", "", conversation.title)

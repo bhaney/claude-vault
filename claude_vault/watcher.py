@@ -14,6 +14,7 @@ from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 
 from claude_vault.code_parser import ClaudeCodeHistoryParser
+from claude_vault.codex_parser import CodexParser
 from claude_vault.config import load_config
 from claude_vault.opencode_parser import OpenCodeParser
 from claude_vault.parser import ClaudeExportParser
@@ -302,6 +303,10 @@ class WatchManager:
             source_type = self._resolve_source_type(file_path)
             if source_type == "code":
                 self.sync_engine.parser = ClaudeCodeHistoryParser()
+            elif source_type == "codex":
+                # sync() is handed the single changed file, which is why
+                # CodexParser.parse accepts a lone rollout-*.jsonl.
+                self.sync_engine.parser = CodexParser()
             elif source_type == "opencode":
                 self.sync_engine.parser = OpenCodeParser()
             else:

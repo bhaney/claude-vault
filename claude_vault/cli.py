@@ -9,6 +9,7 @@ from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
 from .code_parser import ClaudeCodeHistoryParser
+from .codex_parser import CodexParser, is_codex_path
 from .config import get_config_path, load_config
 from .opencode_parser import OpenCodeParser
 from .parser import ClaudeExportParser
@@ -88,7 +89,9 @@ def init(vault_path: Optional[Path] = None):
 def sync(
     export_path: Path = typer.Argument(None, help="Path to export file or database"),
     vault_path: Optional[Path] = None,
-    source: str = typer.Option("auto", help="Source type: auto, web, code, opencode"),
+    source: str = typer.Option(
+        "auto", help="Source type: auto, web, code, codex, opencode"
+    ),
     dry_run: bool = typer.Option(
         False, "--dry-run", help="Preview changes without applying them"
     ),
@@ -116,6 +119,10 @@ def sync(
     if source == "opencode" and export_path is None:
         export_path = OpenCodeParser.DEFAULT_DB_PATH
 
+    # Resolve default path for codex source
+    if source == "codex" and export_path is None:
+        export_path = CodexParser.DEFAULT_SESSIONS_PATH
+
     if export_path is None:
         console.print(
             "[red]✗ Error: No export path provided. Use: claude-vault sync <path>[/red]"
@@ -134,7 +141,14 @@ def sync(
 
     # Detect format
     if source == "auto":
-        if export_path.is_dir() and (
+        # Codex must be tested first: ~/.codex holds history.jsonl and
+        # session_index.jsonl at its top level, so the `any(glob("*.jsonl"))`
+        # catch-all below would otherwise claim it for the Claude Code parser,
+        # which finds 0 conversations and reports success. is_codex_path() is
+        # False for a .claude directory, so the branches below are unaffected.
+        if is_codex_path(export_path):
+            source = "codex"
+        elif export_path.is_dir() and (
             export_path.name == ".claude"
             or any(export_path.glob("projects/*/*.jsonl"))
             or any(export_path.glob("*.jsonl"))
@@ -157,9 +171,13 @@ def sync(
         )
 
     # Use appropriate parser
-    parser: Union[ClaudeCodeHistoryParser, ClaudeExportParser, OpenCodeParser]
+    parser: Union[
+        ClaudeCodeHistoryParser, ClaudeExportParser, CodexParser, OpenCodeParser
+    ]
     if source == "code":
         parser = ClaudeCodeHistoryParser()
+    elif source == "codex":
+        parser = CodexParser()
     elif source == "opencode":
         parser = OpenCodeParser()
     else:
@@ -743,7 +761,9 @@ def watch(vault_path: Optional[Path] = None):
 @app.command()
 def watch_add(
     path: Path = typer.Argument(..., help="Path to watch"),
-    source: str = typer.Option("auto", help="Source type: auto, web, code, opencode"),
+    source: str = typer.Option(
+        "auto", help="Source type: auto, web, code, codex, opencode"
+    ),
     vault_path: Optional[Path] = None,
 ):
     """Add a path to watch list"""
@@ -760,7 +780,12 @@ def watch_add(
 
     # Auto-detect source type
     if source == "auto":
-        if path.suffix == ".json":
+        # First, for the same reason as in sync(): a rollout-*.jsonl would
+        # otherwise match the .jsonl branch, and ~/.codex would fall through
+        # to the web default.
+        if is_codex_path(path):
+            source = "codex"
+        elif path.suffix == ".json":
             source = "web"
         elif path.suffix == ".jsonl" or ".claude" in str(path):
             source = "code"

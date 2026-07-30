@@ -5,6 +5,12 @@ import frontmatter
 
 from .models import Conversation
 
+# Assistant heading per source. Anything not listed — every conversation synced
+# before sources existed — keeps the original label, so no existing note changes.
+ASSISTANT_LABELS = {"codex": "🤖 Codex"}
+DEFAULT_ASSISTANT_LABEL = "🤖 Claude"
+HUMAN_LABEL = "👤 You"
+
 
 class MarkdownGenerator:
     """Generates Obsidian-compatible markdown files from conversations"""
@@ -43,11 +49,15 @@ uuid: {uuid}
         content_parts = []
 
         for i, msg in enumerate(conversation.messages):
-            # Map Claude's sender format to readable names
+            # Map the sender to a readable name. ClaudeCodeHistoryParser leaves
+            # roles as raw "user"/"assistant", so its notes fall through to the
+            # bold branch — that is existing behavior and must not change.
             if msg.role == "human":
-                role_display = "👤 You"
+                role_display = HUMAN_LABEL
             elif msg.role == "assistant":
-                role_display = "🤖 Claude"
+                role_display = ASSISTANT_LABELS.get(
+                    conversation.source or "", DEFAULT_ASSISTANT_LABEL
+                )
             else:
                 role_display = f"**{msg.role}**"
 
@@ -75,6 +85,9 @@ uuid: {uuid}
             post["summary"] = conversation.summary
         post["uuid"] = conversation.id
         post["message_count"] = len(conversation.messages)
+        # Guarded: an unset source leaves existing frontmatter byte-identical.
+        if conversation.source:
+            post["source"] = conversation.source
         if related_convs:
             # Create wikilinks for Obsidian
             post["related"] = [

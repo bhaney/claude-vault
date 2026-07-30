@@ -223,7 +223,7 @@ class SemanticSearchEngine:
                     )
                 current_role = "human"
                 current_content = []
-            elif line.startswith("## 🤖 Claude"):
+            elif line.startswith("## 🤖 Claude") or line.startswith("## 🤖 Codex"):
                 if current_role and current_content:
                     messages.append(
                         Message(

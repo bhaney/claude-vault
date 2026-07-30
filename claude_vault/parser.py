@@ -172,8 +172,10 @@ class ClaudeExportParser:
         content = post.content
         messages = []
 
-        # Split by message headers (## 👤 You or ## 🤖 Claude) [3]
-        pattern = r"## (👤 You|🤖 Claude)(?:\s*\*\([^)]+\)\*)?"
+        # Split by message headers (## 👤 You / ## 🤖 Claude / ## 🤖 Codex) [3]
+        # Must list every label MarkdownGenerator can emit, or a note from the
+        # missing source collapses into one giant "human" message.
+        pattern = r"## (👤 You|🤖 Claude|🤖 Codex)(?:\s*\*\([^)]+\)\*)?"
 
         # Split content by headers
         parts = re.split(pattern, content)

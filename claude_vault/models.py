@@ -25,6 +25,12 @@ class Conversation(BaseModel):
     updated_at: datetime
     tags: List[str] = Field(default_factory=list)
     summary: Optional[str] = None
+    # Which tool produced this conversation: "codex", or None for everything
+    # that predates per-source handling (Claude web exports and Claude Code).
+    # Drives the assistant label in MarkdownGenerator and the filename format
+    # in SyncEngine. Deliberately absent from content_hash(), so adding it does
+    # not invalidate a single already-synced note.
+    source: Optional[str] = None
     # PII / sensitive-content metadata (populated during sync when --detect-pii is used)
     pii_detected: bool = False
     risk_level: Optional[str] = None  # "none" | "low" | "medium" | "high"
